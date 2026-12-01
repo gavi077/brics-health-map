@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Глобус Bricks</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      place-items: center;
+      background: #79a6a7;
+    }
+
+    .globe {
+      position: relative;
+      isolation: isolate;
+      container-type: inline-size;
+      width: min(100vw, calc(100dvh * 1179 / 1146));
+      aspect-ratio: 1179 / 1146;
+      overflow: hidden;
+      outline: none;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      background:
+        linear-gradient(180deg, #e0efed9c 0%, #c3dedb63 1.6%, transparent 1.93%),
+        radial-gradient(ellipse at 42% 23%, #bce6e0 0%, #a1ccca 30%, transparent 70%),
+        radial-gradient(ellipse at 46% 65%, #235c65 0%, #4f838a 42%, #83aeb0 73%);
+    }
+
+    .globe[data-dragging] { cursor: grabbing; }
+
+    .globe:focus-visible {
+      outline: 2px solid #fff9d8;
+      outline-offset: -3px;
+    }
+
+    .globe canvas, .labels {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .floor {
+      position: absolute;
+      left: 4.65%;
+      top: 88.4%;
+      width: 90.7%;
+      height: 10.1%;
+      border: max(1px, .19cqw) solid #d6fffc80;
+      border-top-color: #b6f9fa27;
+      border-radius: 50%;
+      pointer-events: none;
+      box-shadow: 0 .30cqw .92cqw #b6ffffa3, inset 0 -.22cqw .63cqw #d0ffff90;
+      background: radial-gradient(ellipse at 51% 49%, #113e4733 0%, transparent 70%);
+      opacity: .84;
+    }
+
+    .country {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .88cqw;
+      height: var(--height);
+      width: var(--width);
+      transform: translate(-50%, -50%);
+      border: .13cqw solid #fff9;
+      border-radius: 1.58cqw;
+      background: linear-gradient(168deg, #fff 2%, #fcfcfb 47%, #ebefed 100%);
+      box-shadow: 0 .37cqw .56cqw #06252666, 0 0 .45cqw #efffff71, inset 0 -.19cqw .35cqw #0f39311a;
+      color: #080a0b;
+      font-size: 2.22cqw;
+      font-weight: 750;
+      letter-spacing: -.052cqw;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .country img {
+      display: block;
+      flex: 0 0 auto;
+      width: 3.65cqw;
+      height: 2.61cqw;
+      object-fit: fill;
+      border-radius: .43cqw;
+      box-shadow: 0 .14cqw .28cqw #20302520;
+    }
+
+    .country[data-country="ru"] { font-size: 2.7cqw; }
+    .country[data-country="ru"] img { width: 4.16cqw; height: 2.94cqw; }
+    .country[data-country="sa"] { font-size: 1.99cqw; }
+
+    .controls {
+      position: absolute;
+      right: max(8px, 1.15cqw);
+      bottom: max(8px, 1.15cqw);
+      display: flex;
+      gap: 5px;
+      opacity: 0;
+      transition: opacity .16s ease;
+    }
+
+    .globe:hover .controls, .globe:focus-within .controls { opacity: 1; }
+
+    .controls button {
+      display: grid;
+      place-items: center;
+      min-width: 39px;
+      min-height: 39px;
+      padding: 3px 8px;
+      border: 1px solid #b5ffff82;
+      border-radius: 8px;
+      background: #0e333bd9;
+      color: #fff;
+      font: 20px/1 Arial, sans-serif;
+      cursor: pointer;
+    }
+
+    .controls button:focus-visible { outline: 2px solid #ffdc67; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .fallback {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .controls { transition: none; }
+    }
+
+    body { background: transparent; overflow: hidden; }
+    .globe { background: radial-gradient(ellipse at 50% 48%, #c5e1dc 0%, #e8f4f0 66%, #f6fbf9 100%); }
+    .floor { opacity: .43; }
+    .country { pointer-events: auto; padding: 0; cursor: pointer; font-family: inherit; }
+    .country[aria-pressed="true"], .country:focus-visible { outline: 1.5px solid #d59b28; outline-offset: 1px; }
+    .controls { z-index: 120; opacity: 1; bottom: 5px; right: 5px; }
+    .controls button { min-width: 29px; min-height: 29px; padding: 2px 6px; font-size: 15px; }
+    @media (pointer:coarse) { .controls button { min-width: 35px; min-height: 35px; } }
+  </style>
+</head>
+<body>
+  <section class="globe" id="globe" tabindex="0" aria-label="Интерактивный глобус Bricks" aria-describedby="globe-help">
+    <p class="sr-only" id="globe-help">Россия, Бразилия, Индия, Китай, ЮАР, Египет, Эфиопия, Иран, ОАЭ, Индонезия и Саудовская Аравия. Все маршруты ведут в Москву. Перетаскивайте глобус или вращайте его клавишами со стрелками. Пробел останавливает и возобновляет вращение. Home возвращает стартовый ракурс.</p>
+    <div class="floor" aria-hidden="true"></div>
+    <canvas id="earth" aria-hidden="true"></canvas>
+    <canvas id="lights" aria-hidden="true"></canvas>
+    <div class="labels" aria-label="Страны на глобусе"></div>
+    <div class="controls">
+      <button id="play" type="button" aria-label="Приостановить вращение" title="Приостановить вращение">Ⅱ</button>
+      <button id="reset" type="button" aria-label="Вернуть стартовый ракурс" title="Вернуть стартовый ракурс">↺</button>
+    </div>
+    <noscript><img class="fallback" src="./B01-G07-globe-fallback.webp" alt="Глобус Bricks с золотыми маршрутами из десяти стран в Москву"></noscript>
+  </section>
+  <script>
+    (() => {
+      'use strict';
+
+      // The design and its landmarks use the reference artwork's coordinates.
+      const WIDTH = 1179;
+      const HEIGHT = 1146;
+      const CX = 589.5;
+      const CY = 575;
+      const RX = 580;
+      const RY = 550;
+      const DEG = Math.PI / 180;
+      const TAU = 2 * Math.PI;
+      const START_LAT = 6 * DEG;
+      const START_LON = 11 * DEG;
+      const ATLAS_MERIDIAN = 9 * DEG;
+      const ROTATION_SECONDS = 94;
+      const ATLAS = './B01-G05-globe-relief.webp';
+      const CLOUDS = './B01-G06-globe-clouds.webp';
+      const POSTER = './B01-G07-globe-fallback.webp';
+
+      const globe = document.querySelector('#globe');
+      let earth = document.querySelector('#earth');
+      const lights = document.querySelector('#lights');
+      const labels = document.querySelector('.labels');
+      const play = document.querySelector('#play');
+      const reset = document.querySelector('#reset');
+      const ctx = lights.getContext('2d');
+
+      const countries = [
+        { code: "ph", name: "Филиппины", coordinates: [14.60, 120.98], badge: [194, 50], offset: [64, 51], image: "./H01-F-ph.svg", arc: [.07, .08, -.12] },
+        { code: 'ru', name: 'Россия', coordinates: [55.7558, 37.6173], badge: [191, 61], offset: [0, -68], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABrBAMAAAACzpRpAAAAD1BMVEUAOabVKx7///+OMEuqveHHj55QAAAAP0lEQVRo3u3MQREAIAwDsFrAAhawgH9NmOhnRyIg2WURCoVCoVAoFApnhbcsAADwuVOWVSYUCoVCoVAoFM4KHyHsUx+AkDMLAAAAAElFTkSuQmCC' },
+        { code: 'br', name: 'Бразилия', coordinates: [-15.7939, -47.8828], badge: [201, 52], offset: [-10, 59], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABwCAMAAACuL4swAAAAYFBMVEUAlED/ywAwJoE8oTH0xwQ+M4IZmTndwwn+//69vBBXRWhNRJKYtRrP5dyu3MJzW1dmqibOzd+R0K2AsCCaekGJg7fn8+7ktxtbuoRgWJ66ts+hncXPpR21kDBzxJZ1bqp8YzMJAAAEJUlEQVR42u1b23KEKBDVHkk6MsCAinj//7/cB2c3GQcUEy/UluctVSmn60AfT1+MogsXLly4cOHChQNxu4UdXxYnWcj0fcZxHH+GSuLHPX7i/hEufSMCJPHjK37BV2AkPpJ4guQRMH2hkZglsRWBKM7P5JgihGS5x3NI7gHTFwCJH/fYA+fJ9iOJvXCS4ti1xY4zFOeNvjIXIk0B0lSIvDybxNvXNLoUXpBOY/w6NFmy1x/vJtE9Y+xe/ys7S1taa3gAAGl7huJMtMUdHgCAaA9XnAl9OSwgP5bEibYkAhYhkgMVZ6ItZQoeSMujFGcqzS0BL5D2GNme2r4kBU+kyQFG8d23CPCG2N/jvPuWHFYg39koWmxfCatQ7mkUrbZPrAtQ7GgUrbavg5Xo9jKKdtuXkLUBpjsZRYdr7oqmlooxrpFxJqWsi4GuzJMtSLw5XHOiVY89V5wbNL1W6oaIWrO6qNxyXTrc9h+SJXNZ+JJxpU3POTdoFCpjENEojciYbAYAgOItwtb1tGw7bfkXNRqFDJlmGrlijHNE7Bki9qxHrhtKdOF3xr9WnNmSUtZNMVQVpQSAUEqroaglU4jYK85Ur7UciF+a/FZxZityh0jTqpEaUY0XUzdkUax/TeJCSZkDQMPsSlM1EjkqznSPDfU847WKs1SRCwAopDtfC8k5Ksa0qunC2+Q3irNckS+/5kghteGG9fjjoMU29X223NDwMoJVjdxwblThkyXeRnG5XRXHscd7ThIAWjPsFUP2VG/i8eilZPFqV8U+Nn/M61pxZIbX459enab7BgFOGaSNk9NKojJ8JJF4Pfy+wRFP7yCVM1wW3Gje88bnDnrp4VZJ8n3aNfaGoSSbJMlfZYYQO4nYG5Zv1kZcEurveml4y17raVOpFWf1do3YBRKffp9aAgRHujRKYbllF9bDLFA9DY8Wo0LbIhwQNzQLS3ZrzJKCvsmNO0Co5NaTgBkSc4D/vP1LlMXqouRPJbLT8rffZoa+2C5bSUJ1BaQh21v+ORLJYlb8TBAK0DjfI3/srjtk+1toJveQ2uKtdis7PQp3SZZ1kA0AJNltwrOq9UGpw9ns1vpwkPize0nYMHsFpcOsbtjzf3zOUvjWT6jq8XbWBTSUECuB2/YwLbI9V5gQAgBjwTSquVhr+zZQHJ8RxFBYRxE7zUuyeEUTvZIEAJr6uCa6bcRJ5upOd19rx1nO2kHOMBw6yPEZhb3qYDEcPAp7JzFfsvwHDxMt41gR2Dg2/IG2pb4PbSXAIttlJ14uHxHdqUsVVqPYdrlICUlF3rUh7PaEvtgTBb8a5U3iqTvBj7DX86LlDb2zFxyj8FdEZ+r7cNb6b4GvKUfBL3pH4a/KT0gM84uN0D/XiIL/4OVpFEP+ZCgK/6OrCxcuXLhw4cL/Df8AzA1J5xLwFRAAAAAASUVORK5CYII=', arc: [.105, .26, .03] },
+        { code: 'za', name: 'ЮАР', coordinates: [-25.7479, 28.2293], badge: [120, 50], offset: [-18, 58], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABrCAMAAADHPnloAAAAdVBMVEUAd0kAFIngPDH///8AAAD/uBy/3dHobWU/Tqf+/v4Iek3Z6+TRlhYvIgSAXA4ykWzxtB4cfkNfjzjzsq6LwayCmDL17vE1hD+Gvqg3lHAOIZDIqiXaryKypSmPmMviQjiqsNje4PD74+FPXa7jSkCOwq5+Ww0alKU9AAACW0lEQVR42u3bC1LCMBSF4VtJhVQRRAVFRQVl/0uUUuiTtHnfM45nBf98k4G2FKLuZjejag/fV6yjS8ueZVW4HOMFIiEqAnEQSTkQRHUgCCL1DQGxNxABkQbGjjgUyI5Iw+NF1AjkRaSMsBHpbYWNSGn6ZIH4ETMwhUbMAw+IBItYBAIjngItTqKMg1gG2iBuxzEDbU6iDI9It7VCTcTHmIgk7lJoRBJiCo14CBTQiMdAR0QpAyIWgcCI58Am4isOYhlohfgSHrEW2DqJ9xiI9UBXRBkCsRnYOomGiDIEYivQEVH6R+wEoiF2A5uIc0NE6RvxUqAV4o+sCrdjf7sY2EJcGCOOvE0qAp0QfU4Z6IbocepADMQeQQzE/kAAxIFAO8RrnxsKbCK+ayH6nRicBWLcQGZEoTNORK1ATkShOTZE3UA2RKE/HkSDQB5EYTQGRLNAMZ3XEhfggivwM5jBncF9fD77z8Hs/5vkb30Xg1/NoF8Pgl9Ro9+TgN/VWfBFvS8Gf7LAz9cfuMd+uuX0pDqCIMjDQVWgI5/82k28jfzzyU3iceSfb5IEDYTi6waC8XUCXX5jCsHXCnT97PPP1wx0/cV9s05CBkLy1QJd3/oIw1cGur3yEY7vHAjLVwQC8x0DkfnyQMdX38Ly5YHQfI1Ai3dYg/PVAy1epQ7PVwWC8pWBFq/zR+E7BeLyFYEWp+9znUQLNOeTy2h8eWBmfM8bkS8PNObbJQlY4IyPTyeQlU8jkJdvMJCbbyiQna8/sPkPJha+3kAEvp5ADD51IAifKhCGTxGIw3fYL4FtmHbJ4VX7AAAAAElFTkSuQmCC', arc: [.066, .02, .26] },
+        { code: 'cn', name: 'Китай', coordinates: [39.9042, 116.4074], badge: [155, 50], offset: [-58, -58], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABrBAMAAAACzpRpAAAALVBMVEXuHCX//wDyVBvvJSP0aRfwMiD+5QPxQx74nQ/6tgv92AX7xQn/9QH1eBX3jBLaI6OcAAABo0lEQVQYGe3BP2sTYQDH8S93uSQdrvDDNGmbWmLxD4jDuYhuF30DWZwq0uggOLWLgy4ZXKQIiX0DydRNWrCrcOqoYHeFZPF1aNKaPOckzz2DwvP54P1fQhy7jEtBq/IBl8KnPxo41VYDp8rSG4oaszDRxvsOBT1iLq6PhhQVrDJX6tw6oqhqHUOpT1Fl7WJIKWpPY/IiCploh7ygR4i9kRrkRavRa6xVpE3+kB0/xtqytE5eNFKKhWhr6rqku1u/XONcNJBSbExkOuFcvJ+pho2gq4VNFtpv91vY2NZcvcXCpRaWvum3Awzb2Kp0deYLpgrW7mhmfRdXTjV1gDOnmjrCmWNNreBKpJmLuBJrpklOkGBrSWo+lJRgqqbYuqmNMVelFFO5j622nkA4UB/TXu17ip3BWgLE2UcW4kxqJlgJP39l6nkNwwuph53SITPhKwyh1MFOkHAmwBDUu2Ncqp7cHuLSMlzh33Ufl0LCQ1wqvVtawalBdgGnHmjtHi49k5od3AlH+pTgUPXljR3cioc41sPzPM/zPM/zPM/zPM/7Sz8BDO1FznB3iyMAAAAASUVORK5CYII=', arc: [.055, .110, -.055] },
+        { code: 'in', name: 'Индия', coordinates: [28.6139, 77.2090], badge: [148, 50], offset: [60, 53], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABrCAMAAADHPnloAAAAOVBMVEUEajj/aCD///9Dj2r/jlgJBY66ueDb2++Tks5dW7V+fMSpqNghHZk3NKPMy+hyb75LSKz39/zo6PV6qrsSAAACDUlEQVR42u2YSY4UQRAEGwePLff8/2M50DNiYLhQjSqFwl5gCsX++HI4jxRMwRRMwRRMwRRMwRRMwRRMwRRMwRRMwRRMwRRMwRT8W8Fvh/PA4bxQcBVvlazNyzpQUJ0/4XqY4B4kOWcTaXOS5NgnCfZKtro3sDewtTay9nMEC1llAQKoAgKsUslyiqCQdaIDKugdokDHrKScIahkU2AVICCCAMoCtJF6hGAjZStgCl+lLIcaoLuQ7QTBQsZGFyxHiJkEfEE6drwiDS8LrkrfAIrBrAwzL2YwAbCddd0uWEiBCGBjValjUOpyA0QgLwjhZUFn64COjpjWGFGbzYAMBXqj3y24SFsAYN59zhEx5hx9GgAsI+8WVHKrWFFo8zFijBjDm0KLier1TnNVUEgD0KPNMI9K1nCL2aIDsOvN+nG5RupzK+gxRyPJNmY85/Cul6vkqqCx7V5seKucUUmyxmRtPqz03Wj3R3D9OYLr/gg+W90zBwdJjqNysJP6XsUxhvsIO6mKf++DMad3f++D62bBD5MkZo1oM2agnzJJfpnFPG8Wf9xm3OLHNlOO2WaO3weBRpZPNmo9ZaOGkm1/cpPUU24SCMmTrzrASMZ+u4uXADvIy2P4xZ+FWvX5WVCt9azPwttvxr2JND/wN3P+dws4/j/4r3h8PZxHkiRJkiRJkiRJkiRJkiRJ8r/yHRkqXHglmdR7AAAAAElFTkSuQmCC', arc: [.053, .067, -.105] },
+        { code: 'id', name: 'Индонезия', coordinates: [-6.2088, 106.8456], badge: [219, 50], offset: [-74, 58], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABrAgMAAACNjmHJAAAACVBMVEX/AAD/////f3/sDLJDAAAAKUlEQVRYw+3KMREAAAgEoC9pSVNawcFzgpkEAOBTL6WWRFEURVEUL+IA4IDalyCr0mAAAAAASUVORK5CYII=', arc: [.090, -.096, -.155] },
+        { code: 'eg', name: 'Египет', coordinates: [30.0444, 31.2357], badge: [158, 47], offset: [-108, -12], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABrBAMAAAACzpRpAAAAJFBMVEX///8AAADOESbaTFxAQEDm05fu4bjDmA307NPbwWz69urRsEU1tNoMAAABhElEQVRo3u3WIVLDQBTG8WeSyQTFFbgCV+AANZuUYmL2sQQdOhlMDMsSDCaEsiYmnRI0ZUIuR6qwiM905v3Vip2fWPH20Rk4ElBAAQUUUEABBRRQwOMCz8HR/wpVRtCe/RcWjN7jDitmcYUFXQ0G2eDAyHUU2xmMHQataTdE1tXDfICAVxnttOGkpmAPAduRaKiHgciXIPCHBmMH+gSB01g0l1XQXKZ+QoHTugrWEwwsivEA+rSFgPEfmGLA8Q/0HQg8vOH9hALLomzbKijLNm1RoL+ugv0IBDcPVbDc4MDxzWShffIwcHq1zEZPGDCawdX28S7vZ7ACgezSwjEIDMti75wfnbtN2wwDOtf7cWVrFPgTMd9/M1efEDAo4l1uy9bYuksXCPCl1zpJbnSiVicIMCKlkkQprbUiyD8amoxZJ8x9iFnBgr55XnZR3n/kCwgY51ulyqbZvG1BG9gDG2sdG16itpvdPBvm6VD/6/IFODoFJ6CAAgoooIACCiiggMcF/gIIV/+nu3FlCAAAAABJRU5ErkJggg==', arc: [.035, .006, .138] },
+        { code: 'et', name: 'Эфиопия', coordinates: [8.9806, 38.7578], badge: [183, 47], offset: [-54, 60], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABQCAMAAACpg44GAAAARVBMVEUPR68nWJlGaoh2iGXjRhZEnSaLlVf83QnaEhoHiTDQwSeyrjzo0BZfeXYKZXMwP5ZYM3kHgEHDFyp/KV0HhTaiIEMIeFEuPlmwAAADGklEQVRo3u2Zi66bMAyGk3hLWC4FSun7P+pyhVzoNAFLqimWjkqp1Hzyb/82PejXlwfqgB2wA3bADtgBO+D/Aji/Hzqw/nvP3wf4fqAkHu9vApwzOs84fwng6xDPIr6+AfAj3j2IVwFfGP0x8Kst4JzzEZITzi0B5yJjlBa35naAJR+SEt1LiG6ov0hVLFj0jtxQh1cAQ/3BLitVLHoDAbsN4O4vYsuaVGzTmIjdbVoAvuPKC0yM7hrH1Xh+8KGfZyM2GOWTRZnaNBax4eDTxyB2MkTqLq7cJEOI8bwwLe7Zc04DZg7NsVVYGBRziXnm17UBcz+2QFphLbf9jOcjhlYGLEawkZQzc2U0pqoYynUBeTkvhMKuMLXGSpSf86qA9GhxsQrrXDI4WnFoVUDiZU2CM2JfGd/vAaK+w0lNQBk6I7OeIkuCSBb6RVYE3EqMAIAiLgQDd6G2W4RG1SBaAJokShK6IJRe6KHow8qANC1+6nyE7ygWVclk3tCKgJBs+a7MYL/rLgWTiRtCRcDUhrFF2RW2yYy6ozmgk1nxeDWgpVeqVhIHmUmSLEnucerrTWI1VcbltrwqwiRWuCFgMmoxcAm67LaepUwPFQySpyOvkQ8C55S4AcytzOYF2z4mlMeMvCJgGHXU0QXr0znSaKYA/GJjGWmDUeeWBbKdHVwalPDd4VZDz0iqLwsHFgK+mT0gPbKihgurG25GXm+AmImmC2u+8htiO1AwVm6E7Bo3WfkzqzYPSlpegRGA32FyjaEyoMwszmx+BhrATz4sU7OUlQHTNmES/GoAsE0+ccdTJ0M/zsaYKCw8MEDIabJrjaePQcPZWBKFw2oQAM22GtXpevqY84DDtP+4tbvOBqh7Zf95axpaAA5BZBXVI0RpoyGt49AG8DmWj+cA5b3x2QhweP4d4BW+a4AHOSwBL+XvKmDcKR8Ap4sHXAWM3cb2bjakl6E14LCOn/9TN65De8AiiTem7ybAshJd9T2HrwHUQk+J0uO03vTFdwEaz1mXZdKxLOvzvm+9EfDfRAfsgB2wA3bADtgB28Zvefpdh7zX2aoAAAAASUVORK5CYII=', arc: [.038, -.035, .022] },
+        { code: 'ir', name: 'Иран', coordinates: [35.6892, 51.3890], badge: [130, 47], offset: [103, -42], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABbCAMAAADDRH7FAAAAS1BMVEXaAAD///8jn0BeuXPlRkZzwoad1Krzp6fseHix3bznV1fvi4tKsGLpZmbxmprD5cviMzOGy5beHR31ubn78vD4ysr739+Rz5/e8eK4+6blAAADt0lEQVRo3u2XjY6sKBCFYUApQBDBn3n/J91TqDN9k1n35qY3IbtU7C5LOFWfhZJu8dG4iQ7YATtgB+yAHbADdsAO2AE7YAfsgB3w/w14jJdNi1LDcEfDoNSi7qgOTePXVAy9RHXuHSmeq17TfAuPCUOvaTD6VL8CqjMH3LwMZzEkGQaLCx8DsGo0DhUEEU9dFoyqespCOw7LKZwwe8YFjqYrzWGnrzTHYM97rdphPNP8fX0GnJdjVONij4MnjMdip8Mu44I684DrE2AsPrgpOIUDjgEx6QA49AxoIeRuHCxkPYRVD8AXIU55lOvDMeBT/QpolbIWqaCfMVnhzB5gO+Z5HNQyzNZO86jm2aJzE0d8zLMaB5zBVeEwchrLrR3n+VgUuCxU0M+gWNQl5DTHwsI7zVP9Cjgptuknpy738eDumX+sf6oPQGtltc/1dJ/VraeT8z+7z39Tb62QjVsHbAswyn3HV7uAOmkczQLiPTSlmHrSHuBOZZeyCFGk3ArtrQEWUTb0LgqBR9BshjlbAjQirEnegFKvTpiWAHchVqJvQKJViL0hQCdIZvMNaLIMIrQDiHZtW+3YBbhzLNoBxLsLtPUVMEpANwPohcZnqy9LfTk24aXGpxXAIBwAzTegARw/l+100PFGI++NGsQGgO100GCJeafhteWVrnuMfs9O+Ka3OMvzmTsB+ZmUFbiVfTAAK3Lb9usrArWhfVCuGTRJpBOQT2TIa0OAcss7L69jQF27mDfZEqDcfX2FUz3wIvt3/d566y/qLQvYu3r3dsB1M8SAZLa1ScBCFEvOJRKVJgHP/3XmzQn7H/f/PqAx5yu3X+7cv9bLXTvG5cov0e1+X/9zmie9we83oaul9JPL5+DvuD8WPtXnbUt4c5mOwflwR8G7YPQdeQzRV2R0iO4l8uQC3ZGLDscdETmKX1N5KLwIyTv3VL8COqKkKWtsX+R8QsZEOiNyocCFTPhxTMZ5HiMR8H+NIpngWOgoO/LGO4JeJ0qYU0IwELrMB4QUMwspcJpgSAeiHAiFvY8hPNWvgEU79MCX4IonKHTRwaAnhksR96OgX55w+x6Ou4PUhYJxfD0U50xkEFc0xUgaO7ahgKRuQxsi+OGwBNxbTwWXoEcnQRAx8al+BQy4cXQH8CFG7ZIO3ruE3kdMTgFayp4SSmMoR+8z+eyjzwH36WMOuOsYU0gJQq09lh/rn7B2HtODZiFGzzQ5Quhc9mcaCPNTfdGtW7du3bp169atW7du3bp1a9n+AtWsd9zcAPGjAAAAAElFTkSuQmCC', arc: [.031, .025, -.068] },
+        { code: 'ae', name: 'ОАЭ', coordinates: [24.4539, 54.3773], badge: [116, 47], offset: [87, 100], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABQBAMAAABsc2MHAAAAElBMVEUAhD0AAAD////IEC5UVFRVrX4kPtyFAAAARElEQVRYw+3MwQAAIBAEwBRSSCGFFPJXSeB+++tmAGbswkgIhUKhUChsFt5AGa6AUCgUCoXCbuEJlOEMCIVCoVAo/Dh8BH+Zg5lNX1IAAAAASUVORK5CYII=', arc: [.037, .025, -.165] },
+        { code: 'sa', name: 'Саудовская Аравия', coordinates: [24.7136, 46.6753], badge: [290, 47], offset: [-81, 60], image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABrCAMAAADHPnloAAAAM1BMVEUAVDBXjnanxLjv9PI9fWKCq5kTYD8DVjL///8pb1GUt6hJhWtmmIK70cd0oo7M3NXe6eQoZafFAAAE0klEQVR42u3Y2a7rug2A4V8SR83v/7S9yD4DcFCgayNZXWjNqwyO/YEMaVk4PzqcB/gAH+ADfIAP8AE+wAf4AB/gA3yAD/AB/n8A/b8MdFEHikMysAElAa8GWWAP8G6432ju4nWVItmaDSzBBHx4XSPzIxmce5DWO3m4YzejdiB1eLc1WNVktGrYqINybG+vy+ewyIxq84BcG917/QTQdKRd8WMlrC6Jgobh07w3rKJ3qNS+j4hBxjSYkcCtjFgjChY7nRnyfqBrptcwSlpIrxLJrGLi2O0wKQ3YK2/bgLcNjFOAU41erU3426fvBXqKYVdhGK3o5mxKtwHMvUGQcMgwaQWguUnJA1ALcGYDrgFyPlDiApTZYcCdu7MPspjAKgOM8SrnpLQETk6dHo7RN5i1MDgJZHs/0DdQUwG8aalkeB4UrO8BeL8TUPU524A1wGlJYXcojBiwBLDw92ewg9esALPeceC4NxbMsZfDOL0VZ5c5mVHokzROscKsiMAKoc5dIPL9GdSk7IxC6rV2m/QFzevOYxK3nxjWIqKZtEmJPTsT6s6eY6Hu1HZNNa9xx/szmKc340ZEDEqLaAInM6KDRsTGZUXN7CRIWws1drVqeem10Pu6WhFlzfdn0HsopdR7BmCtJ7AKZZs5KflrcuQkExjRvFfKAawxqrOrnVgwqfqZe3HRP+fXGQB94oNZXLFI3HMk1mIlSFSzXw37aoqysHOdgdb3A63FzTOBPHeyJlm7Kr0wp4TSKoPdYU6NZsKNCh4GNAMYFzKWG3N9ACgqKQX81hXSz23r7DpbrCtcZYcVOcvJNW+jsHbb0ITkJhsywKIpjPOBEqeVAuYZvcdtoZYRcfJEhX3NYtr0ZKxoKr6tTmmDM2xwhD6xMIgRgrRPALVmop3aItqpQFnNYLxmN3UBuWKVCX5MldGsjunUAhVaQrN9LePtwEyVsZsNB8g6KpnYfS0FoRxGYDXWHzPYZwftXVStT9hwE66xur0faD634TVfM1FE6eAN9uv7BS1PHFVVrWfdmAt8aeZGJwgcgZNYs/eX2GX0fGl8RqeIFOBCVYNyFVaPv0XNhVHUwVYHg5qwEnb5QJOoaAewfWMjl+rAgdHJEx1ydRGRlN7iquGHSW6wEzEAqr+Qrh8Y1H1k3K61RU3XljQTqCDS4wpkK9chb1xNAK9sdoGus9x06QeoBuwPrKi1U1rE6Um5J6G1CUquaBuYbfupcKoASEJn1wVSmdYjIkqfdGB/YMHqEhNPx+ZpOxO2gu0VTQ1ytWKWbcnrHuG1Q5Z2DKox0mfdpjnK9HLjI091NZaqroiaTAAvK+LqMZca1SiQLeKogVhSTusVsiNTEofRps/71yR682JhrBtxawJqVvqqqgI1Io6A1QTrN2LmNC9nTWMtvUnXVQAfOW/V/5z3+zsLTeXPy1jvAuDLXu+LDpDymug3NpT76+gU/9oOxG8CPe3fn8vT/3H4b++K/G4Gv/gr/3bgs/32AB/gA3yAD/ABPsAH+AAf4PcBd/5sYIZ+K1C+GjPm64V/D7C0+N2Y31Nil61fiBqqqtojon3Tf/Brj7krRMoS2S3WT2wSz/LHhfJndrH7j5+DD/ABPsAH+AAf4AN8gA/wAT7AB/gAH+AD/B8F/gtL7jeS7lK0NAAAAABJRU5ErkJggg==', arc: [.033, .010, -.090] }
+      ];
+
+      const vertex = `
+        attribute vec2 aPoint;
+        varying vec2 uv;
+        void main() {
+          uv = .5 * (aPoint + 1.);
+          gl_Position = vec4(aPoint, 0., 1.);
+        }
+      `;
+
+      const fragment = `
+        precision highp float;
+        varying vec2 uv;
+        uniform sampler2D atlas;
+        uniform sampler2D cloudAtlas;
+        uniform vec2 spin;  // cos(yaw), sin(yaw)
+        uniform vec2 tilt;  // cos(pitch), sin(pitch)
+        const float pi = 3.141592653589793;
+        const float startLon = .157079633;
+        const vec3 sun = vec3(-.3826, .7748, .5032);
+
+        vec3 toModel(vec3 n) {
+          vec3 a = vec3(n.x, tilt.x*n.y + tilt.y*n.z, -tilt.y*n.y + tilt.x*n.z);
+          return vec3(spin.x*a.x + spin.y*a.z, a.y, -spin.y*a.x + spin.x*a.z);
+        }
+
+        vec2 mapUV(vec3 n) {
+          float lat = asin(clamp(n.y, -.999999, .999999));
+          float lon = atan(n.x, n.z);
+          float angle = lon - startLon;
+          float west = exp(-pow(abs(sin(.5*(lon + .72)))*5.2, 2.) - pow(abs(lat + .10)*2., 2.));
+          float greenland = exp(-pow(abs(sin(.5*(lon + .5)))*7., 2.) - pow(abs(lat - .94)*5., 2.));
+          lon += .52*sin(angle) + .095*sin(2.*angle) + .36*min(sin(lat), 0.) + .19*west - .075*greenland;
+          lat += .20*sin(2.*lat) + .085*cos(lat)*cos(lat) + .045*greenland;
+          return vec2(fract(.5 + lon/(2.*pi)), clamp(.5 - lat/pi, 0., 1.));
+        }
+
+        float gridLine(float angle, float step, float width) {
+          return 1. - smoothstep(width*.18, width, abs(fract(angle/step + .5)-.5)*step);
+        }
+
+        void main() {
+          vec2 pos = (vec2(uv.x*1179., (1.-uv.y)*1146.) - vec2(589.5, 575.)) / vec2(580., -550.);
+          float rad = length(pos);
+          float edge = rad - 1.;
+          if (edge > .085) { gl_FragColor = vec4(0.); return; }
+
+          float polar = smoothstep(-.8, .85, pos.y);
+          float halo = .22*exp(-abs(edge)*42.) + .40*exp(-abs(edge)*140.);
+          halo *= .75 + .25*polar;
+          vec3 haloColor = mix(vec3(.38,1.,.99), vec3(1.,1.,.99), polar*.75);
+
+          if (edge > 0.) {
+            gl_FragColor = vec4(haloColor, halo);
+            return;
+          }
+
+          float z = sqrt(max(1.-dot(pos,pos),0.));
+          vec3 n = vec3(pos, z);
+          vec3 m = toModel(n);
+          vec2 st = mapUV(m);
+          vec3 base = texture2D(atlas, st).rgb;
+          float diffuse = max(dot(sun, n), 0.);
+          float ocean = smoothstep(.015,.19,base.b - base.r);
+          vec3 color = base*(.65 + .49*diffuse) + vec3(.008,.028,.034)*diffuse;
+          color += vec3(.015,.16,.19)*(1.-z)*(1.-z)*(.42 + .58*diffuse);
+          color += vec3(.034,.12,.14)*pow(diffuse, 6.)*ocean;
+          color += vec3(.014,.028,.011)*diffuse*(1.-ocean);
+          color += vec3(.012,.065,.067)*ocean*pow(1.-z, 1.6);
+
+          float lat = asin(m.y);
+          float lon = atan(m.x, m.z);
+          float longitude = gridLine(lon + .006*sin(16.*lat), pi / 12., .0044 / max(cos(lat), .42));
+          float latitude = gridLine(lat + .005*sin(15.*lon), pi / 12., .0045);
+          float grid = max(longitude, latitude);
+          float gaps = smoothstep(-.82, -.42, sin(lon*32. + lat*19.));
+          float dots = longitude*latitude;
+          color += vec3(.11,.47,.54)*grid*(.055 + .24*ocean)*(.30 + .70*gaps)*smoothstep(.07,.53,z);
+          color += vec3(.24,.62,.65)*dots*.49*ocean;
+          float cloud = smoothstep(.08,.84,texture2D(cloudAtlas, st).r);
+          float haze = cloud*(.08 + .14*diffuse)*smoothstep(.06,.40,z);
+          color = mix(color, vec3(.80,.89,.87), haze);
+          color += vec3(.20,.67,.67)*pow(1.-z, 4.)*(.60 + .45*polar);
+          color = mix(color, haloColor, .70*exp(edge*137.) + .25*exp(edge*53.));
+          gl_FragColor = vec4(color,1.);
+        }
+      `;
+
+      function initWebGL(canvas, map, clouds) {
+        const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
+        if (!gl) return null;
+
+        function compile(type, source) {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+          return shader;
+        }
+
+        const program = gl.createProgram();
+        gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex));
+        gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+        gl.useProgram(program);
+
+        const geometry = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, geometry);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const point = gl.getAttribLocation(program, 'aPoint');
+        gl.enableVertexAttribArray(point);
+        gl.vertexAttribPointer(point, 2, gl.FLOAT, false, 0, 0);
+
+        function uploadTexture(image, unit, uniform) {
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.uniform1i(gl.getUniformLocation(program, uniform), unit);
+        }
+
+        uploadTexture(map, 0, 'atlas');
+        uploadTexture(clouds, 1, 'cloudAtlas');
+
+        const spin = gl.getUniformLocation(program, 'spin');
+        const tilt = gl.getUniformLocation(program, 'tilt');
+        return {
+          limit: 1500,
+          mode: 'webgl',
+          render(cy, sy, cp, sp) {
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            gl.uniform2f(spin, cy, sy);
+            gl.uniform2f(tilt, cp, sp);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
+        };
+      }
+
+      // Preserve the full turn when a browser has disabled WebGL.
+      function initCanvas(canvas, map, clouds) {
+        const canvasContext = canvas.getContext('2d');
+        const scratch = document.createElement('canvas');
+        scratch.width = map.naturalWidth;
+        scratch.height = map.naturalHeight;
+        const source = scratch.getContext('2d', { willReadFrequently: true });
+        source.drawImage(map, 0, 0);
+        const pixels = source.getImageData(0, 0, scratch.width, scratch.height).data;
+        const sw = scratch.width;
+        const sh = scratch.height;
+        scratch.width = clouds.naturalWidth;
+        scratch.height = clouds.naturalHeight;
+        source.drawImage(clouds, 0, 0);
+        const cloudWidth = scratch.width;
+        const cloudHeight = scratch.height;
+        const cloudPixels = source.getImageData(0, 0, cloudWidth, cloudHeight).data;
+        let frame;
+        let surface;
+        const geographic = [0, 0];
+        return {
+          limit: 490,
+          mode: 'canvas',
+          render(cy, sy, cp, sp) {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (!frame || frame.width !== w || frame.height !== h) {
+              frame = canvasContext.createImageData(w, h);
+              surface = new Float32Array(w*h*5);
+              for (let y = 0, i = 0; y < h; y++) {
+                for (let x = 0; x < w; x++, i += 5) {
+                  const sx = (x*WIDTH/w - CX)/RX;
+                  const sy = (CY - y*HEIGHT/h)/RY;
+                  const radius = Math.hypot(sx, sy);
+                  const z = Math.sqrt(Math.max(0, 1-radius*radius));
+                  surface[i] = sx;
+                  surface[i+1] = sy;
+                  surface[i+2] = radius;
+                  surface[i+3] = z;
+                  surface[i+4] = Math.max(0, -.3826*sx + .7748*sy + .5032*z);
+                }
+              }
+            }
+            const data = frame.data;
+            for (let i = 0, j = 0; i < data.length; i += 4, j += 5) {
+              const x = surface[j];
+              const y = surface[j+1];
+              const k = surface[j+2];
+              const z = surface[j+3];
+              const diffuse = surface[j+4];
+              if (k >= 1) {
+                if (k > 1.085) continue;
+                data[i] = 116;
+                data[i+1] = 240;
+                data[i+2] = 248;
+                data[i+3] = 255*(.22*Math.exp((1-k)*40) + .45*Math.exp((1-k)*140));
+                continue;
+              }
+
+              const q = cp*y + sp*z;
+              const r = -sp*y + cp*z;
+              const lat = Math.asin(clamp(q, -1, 1));
+              const lon = Math.atan2(cy*x + sy*r, -sy*x + cy*r);
+              atlasCoordinates(lon, lat, q, geographic);
+              const u = Math.floor(sw*(1.5 + geographic[0]/TAU)) % sw;
+              const v = Math.max(0, Math.min(sh-1, Math.floor(sh*(.5 - geographic[1]/Math.PI))));
+              const sourcePixel = (v*sw+u)*4;
+              const gain = .65 + .49*diffuse;
+              const rim = Math.pow(1-z, 3);
+              const edge = .82*Math.exp((k-1)*180);
+              const cloudX = Math.floor(u*cloudWidth/sw);
+              const cloudY = Math.floor(v*cloudHeight/sh);
+              const density = cloudPixels[(cloudY*cloudWidth+cloudX)*4] / 255;
+              const haze = smooth(.08,.84,density)*(.10 + .20*diffuse)*smooth(.06,.40,z);
+              const surfaceGain = gain*(1-haze)*(1-edge);
+              data[i] = pixels[sourcePixel]*surfaceGain + (204*haze+46*rim)*(1-edge) + 160*edge;
+              data[i+1] = pixels[sourcePixel+1]*surfaceGain + (227*haze+112*rim)*(1-edge) + 248*edge;
+              data[i+2] = pixels[sourcePixel+2]*surfaceGain + (222*haze+127*rim)*(1-edge) + 255*edge;
+              data[i+3] = 255;
+            }
+            canvasContext.putImageData(frame, 0, 0);
+          }
+        };
+      }
+
+      const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+      const smooth = (min, max, x) => {
+        const t = clamp((x-min)/(max-min), 0, 1);
+        return t*t*(3-2*t);
+      };
+
+      // Keep this projection consistent with mapUV in the WebGL shader.
+      function atlasCoordinates(lon, lat, sineLat, coordinates) {
+        const angle = lon - ATLAS_MERIDIAN;
+        const west = Math.exp(-((Math.sin(.5*(lon+.72))*5.2)**2) - ((lat+.10)*2)**2);
+        const greenland = Math.exp(-((Math.sin(.5*(lon+.5))*7)**2) - ((lat-.94)*5)**2);
+        coordinates[0] = lon + .52*Math.sin(angle) + .095*Math.sin(2*angle)
+          + .36*Math.min(sineLat, 0) + .19*west - .075*greenland;
+        coordinates[1] = lat + .20*Math.sin(2*lat) + .085*(1-sineLat*sineLat) + .045*greenland;
+      }
+
+      function countryPoint([latitude, longitude]) {
+        const geographicLat = latitude*DEG;
+        const geographicLon = longitude*DEG;
+        const coordinates = [0, 0];
+        let lat = geographicLat;
+        let lon = geographicLon;
+
+        // Invert the atlas's stylized projection so the dot sits on the geographic coordinates.
+        for (let i = 0; i < 30; i++) {
+          atlasCoordinates(lon, lat, Math.sin(lat), coordinates);
+          lon += .6*(geographicLon-coordinates[0]);
+          lat += .6*(geographicLat-coordinates[1]);
+        }
+        return [Math.sin(lon)*Math.cos(lat), Math.sin(lat), Math.cos(lon)*Math.cos(lat)];
+      }
+
+      for (const country of countries) {
+        country.point = countryPoint(country.coordinates);
+        const [width, height] = country.badge;
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className = 'country';
+        element.addEventListener('click', event => {
+          if (event.detail === 0) selectCountry(country);
+        });
+        element.dataset.country = country.code;
+        element.style.setProperty('--width', `${100*width/WIDTH}cqw`);
+        element.style.setProperty('--height', `${100*height/WIDTH}cqw`);
+        const flag = new Image();
+        flag.alt = '';
+        flag.src = country.image;
+        element.append(flag, country.name);
+        labels.append(element);
+        country.element = element;
+      }
+
+      function selectCountry(country) {
+        holdUntil = performance.now() + 3500;
+        activateCountry(country, false);
+        parent.postMessage({type:'health-map:select-country', code:country.code}, location.origin);
+      }
+
+      const hub = countries.find(country => country.code === 'ru');
+
+      function routeToHub(country) {
+        const a = country.point;
+        const b = hub.point;
+        const [height, north, west] = country.arc;
+        const segments = 88;
+        return Array.from({ length: segments + 1 }, (_, index) => {
+          if (index === 0) return a;
+          if (index === segments) return b;
+
+          const t = index/segments;
+          const curve = Math.sin(Math.PI*t);
+          const x = a[0]*(1-t) + b[0]*t - west*curve;
+          const y = a[1]*(1-t) + b[1]*t + north*curve;
+          const z = a[2]*(1-t) + b[2]*t;
+          const scale = (1 + height*curve)/Math.hypot(x, y, z);
+          return [x*scale, y*scale, z*scale];
+        });
+      }
+
+      const routes = countries.filter(country => country !== hub).map(routeToHub);
+
+      function project([x, y, z], cy, sy, cp, sp) {
+        const rotatedX = cy*x - sy*z;
+        const rotatedZ = sy*x + cy*z;
+        const screenY = cp*y - sp*rotatedZ;
+        return {
+          x: CX + rotatedX*RX,
+          y: CY - screenY*RY,
+          z: sp*y + cp*rotatedZ
+        };
+      }
+
+      function flare({ x, y }, alpha, central) {
+        if (alpha < .012) return;
+        const radius = central ? 18 : 10.2;
+        const spread = radius*3.9;
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, spread);
+        glow.addColorStop(0, 'rgba(255,255,215,1)');
+        glow.addColorStop(.21, 'rgba(255,218,98,.69)');
+        glow.addColorStop(.49, 'rgba(255,210,61,.19)');
+        glow.addColorStop(1, 'rgba(255,204,44,0)');
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = glow;
+        ctx.fillRect(x-spread, y-spread, 2*spread, 2*spread);
+
+        ctx.shadowColor = '#ffd25b';
+        ctx.shadowBlur = 13;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, TAU);
+        ctx.fillStyle = '#ffbd14';
+        ctx.fill();
+        ctx.lineWidth = central ? 3.5 : 2.5;
+        ctx.strokeStyle = '#fff5b4';
+        ctx.stroke();
+        if (central) {
+          ctx.beginPath();
+          ctx.arc(x, y, radius*1.35, 0, TAU);
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = '#ffdf88ba';
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.arc(x, y, radius*.54, 0, TAU);
+        ctx.fillStyle = '#ffffed';
+        ctx.fill();
+      }
+
+      const frontVisibility = depth => smooth(.025, .24, depth);
+
+      function routesLayer(cy, sy, cp, sp) {
+        ctx.setTransform(lights.width/WIDTH, 0, 0, lights.height/HEIGHT, 0, 0);
+        ctx.clearRect(0, 0, WIDTH, HEIGHT);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (const route of routes) {
+          ctx.beginPath();
+          let started = false;
+          let maxDepth = 0;
+          for (const point of route) {
+            const p = project(point, cy, sy, cp, sp);
+            const globeX = (p.x-CX)/RX;
+            const globeY = (p.y-CY)/RY;
+            if (p.z <= .025 || globeX*globeX + globeY*globeY > 1) {
+              started = false;
+              continue;
+            }
+            maxDepth = Math.max(maxDepth, p.z);
+            if (started) ctx.lineTo(p.x, p.y);
+            else ctx.moveTo(p.x, p.y);
+            started = true;
+          }
+          const strength = frontVisibility(maxDepth);
+          if (!strength) continue;
+          ctx.globalAlpha = strength*.12;
+          ctx.strokeStyle = '#ffdc72';
+          ctx.lineWidth = 9;
+          ctx.stroke();
+          ctx.globalAlpha = strength*.29;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.globalAlpha = strength*.88;
+          ctx.strokeStyle = '#ffefa9';
+          ctx.lineWidth = 1.65;
+          ctx.stroke();
+        }
+
+        for (const country of countries.slice(1)) {
+          const p = project(country.point, cy, sy, cp, sp);
+          flare(p, frontVisibility(p.z), false);
+        }
+        const center = project(hub.point, cy, sy, cp, sp);
+        flare(center, frontVisibility(center.z), true);
+      }
+
+      const badgeNudges = [
+        [0, 0], [-32, 0], [32, 0], [0, -32], [0, 32], [-64, 0], [64, 0],
+        [-38, -40], [38, -40], [-38, 40], [38, 40], [0, -68], [0, 68],
+        [-75, -58], [75, -58], [-75, 58], [75, 58], [0, -104], [0, 104],
+        [-118, 0], [118, 0], [-102, 98], [102, 98], [-102, -98], [102, -98]
+      ];
+
+      let hitMarkers = [];
+
+      function placeLabels(cy, sy, cp, sp) {
+        const markers = countries.map(country => ({ country, ...project(country.point, cy, sy, cp, sp) }));
+        const visibleMarkers = markers.filter(marker => frontVisibility(marker.z) > .04);
+        hitMarkers = visibleMarkers.filter(marker => marker.z >= 0.06);
+        const placed = [];
+
+        for (const { country, x, y, z } of markers) {
+          const { element, badge, offset } = country;
+          const opacity = frontVisibility(z);
+          let best;
+          if (z >= 0.06 && opacity > .04) {
+            const [halfWidth, halfHeight] = badge.map(size => size/2);
+            const left = clamp(x+offset[0], halfWidth+9, WIDTH-halfWidth-9);
+            const top = clamp(y+offset[1], halfHeight+8, HEIGHT-halfHeight-8);
+            for (const [dx, dy] of badgeNudges) {
+              const bx = clamp(left+dx, halfWidth+9, WIDTH-halfWidth-9);
+              const by = clamp(top+dy, halfHeight+8, HEIGHT-halfHeight-8);
+              const rect = { left: bx-halfWidth, right: bx+halfWidth, top: by-halfHeight, bottom: by+halfHeight };
+              const hitsMarker = visibleMarkers.some(marker => {
+                const gap = marker.country === hub ? 23 : 15;
+                return marker.x > rect.left-gap && marker.x < rect.right+gap &&
+                  marker.y > rect.top-gap && marker.y < rect.bottom+gap;
+              });
+              const hitsBadge = placed.some(box => rect.left < box.right+7 && rect.right > box.left-7 &&
+                rect.top < box.bottom+7 && rect.bottom > box.top-7);
+              if (!hitsMarker && !hitsBadge) {
+                best = { bx, by, rect };
+                break;
+              }
+            }
+          }
+          element.style.visibility = best ? 'visible' : 'hidden';
+          element.tabIndex = best ? 0 : -1;
+          if (!best) continue;
+          placed.push(best.rect);
+          element.style.left = `${100*best.bx/WIDTH}%`;
+          element.style.top = `${100*best.by/HEIGHT}%`;
+          element.style.opacity = opacity;
+          element.style.zIndex = Math.round(z*100);
+        }
+      }
+
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      const query = new URLSearchParams(location.search);
+      let auto = query.get('autoplay') !== '0' && !motion.matches;
+      let yaw = START_LON;
+      let pitch = START_LAT;
+      let renderer;
+      let pointer = null;
+      let visible = true;
+      let lastTime = 0;
+      let frameId = 0;
+      let holdUntil = 0;
+      let map;
+      let cloudMap;
+
+      function activateCountry(country, turn) {
+        for (const item of countries) {
+          item.element.setAttribute('aria-pressed', String(item === country));
+        }
+        if (turn) {
+          const [x,y,z] = country.point;
+          holdUntil = performance.now() + 4200;
+          yaw = Math.atan2(x, z);
+          pitch = Math.asin(y)*.75;
+          requestDraw();
+        }
+      }
+
+      addEventListener('message', event => {
+        if (event.origin !== location.origin || event.source !== parent) return;
+        if (event.data?.type === 'health-map:motion') {
+          setAuto(event.data.enabled === true && !motion.matches);
+        }
+        if (event.data?.type === 'health-map:country') {
+          const country = countries.find(item => item.code === event.data.code);
+          if (country) activateCountry(country, event.data.turn === true);
+        }
+      });
+
+      const translations = {ph:'Philippines',ru:'Russia',br:'Brazil',za:'South Africa',cn:'China',in:'India',id:'Indonesia',eg:'Egypt',et:'Ethiopia',ir:'Iran',ae:'UAE',sa:'Saudi Arabia'};
+      if (query.get('lang') === 'en') {
+        document.documentElement.lang = 'en';
+        globe.setAttribute('aria-label','Interactive world globe');
+        document.getElementById('globe-help').textContent = 'Drag to rotate, or use the arrow keys. Press Space to pause or play and Home to return to the start.';
+        reset.setAttribute('aria-label','Reset view');
+        reset.title = 'Reset view';
+        for (const country of countries) country.element.lastChild.textContent = translations[country.code];
+      }
+
+      function draw() {
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+        renderer.render(cy, sy, cp, sp);
+        routesLayer(cy, sy, cp, sp);
+        placeLabels(cy, sy, cp, sp);
+      }
+
+      function render(time) {
+        frameId = 0;
+        if (!renderer) return;
+        const delta = lastTime ? Math.min((time-lastTime)/1000, .05) : 0;
+        lastTime = time;
+        if (auto && !pointer && time > holdUntil) {
+          yaw = (yaw + delta*TAU/ROTATION_SECONDS) % TAU;
+          pitch += (START_LAT-pitch)*(1-Math.exp(-delta*.9));
+        }
+        draw();
+        if (auto && visible && !document.hidden) requestDraw();
+      }
+
+      function requestDraw() {
+        if (!frameId && document.visibilityState !== 'hidden') frameId = requestAnimationFrame(render);
+      }
+
+      function size() {
+        if (!renderer) return;
+        const { width, height } = globe.getBoundingClientRect();
+        if (!width || !height) return;
+        const backing = Math.min(width*Math.min(devicePixelRatio, 1.65), 1100);
+        for (const [canvas, pixels] of [[earth, Math.min(backing, renderer.limit)], [lights, backing]]) {
+          canvas.width = Math.round(pixels);
+          canvas.height = Math.round(pixels*height/width);
+        }
+        requestDraw();
+      }
+
+      function updateButton() {
+        const label = query.get('lang') === 'en' ? (auto ? 'Pause rotation' : 'Start rotation') : (auto ? 'Приостановить вращение' : 'Запустить вращение');
+        play.textContent = auto ? 'Ⅱ' : '▶';
+        play.title = label;
+        play.setAttribute('aria-label', label);
+      }
+
+      function setAuto(value) {
+        auto = value;
+        lastTime = 0;
+        holdUntil = 0;
+        updateButton();
+        requestDraw();
+      }
+
+      function resetView() {
+        yaw = START_LON;
+        pitch = START_LAT;
+        lastTime = 0;
+        holdUntil = performance.now() + 1800;
+        requestDraw();
+      }
+
+      play.addEventListener('click', () => setAuto(!auto));
+      reset.addEventListener('click', resetView);
+      motion.addEventListener('change', event => { if (event.matches) setAuto(false); });
+
+      globe.addEventListener('keydown', event => {
+        if (event.target !== globe) return;
+        const step = event.shiftKey ? 24*DEG : 8*DEG;
+        switch (event.key) {
+          case 'ArrowLeft': yaw -= step; break;
+          case 'ArrowRight': yaw += step; break;
+          case 'ArrowUp': pitch = clamp(pitch+step,-84*DEG,84*DEG); break;
+          case 'ArrowDown': pitch = clamp(pitch-step,-84*DEG,84*DEG); break;
+          case 'Home': resetView(); break;
+          case ' ': setAuto(!auto); break;
+          default: return;
+        }
+        if (event.key.startsWith('Arrow')) {
+          holdUntil = performance.now()+1000;
+        }
+        event.preventDefault();
+        requestDraw();
+      });
+
+      function countryAt(event) {
+        const direct = event.target.closest('.country');
+        if (direct) return countries.find(country => country.element === direct);
+        const rect = globe.getBoundingClientRect();
+        const radius = event.pointerType === 'touch' ? 23 : 17;
+        let nearest;
+        let distance = radius;
+        for (const marker of hitMarkers) {
+          const x = rect.left + marker.x * rect.width / WIDTH;
+          const y = rect.top + marker.y * rect.height / HEIGHT;
+          const candidate = Math.hypot(event.clientX - x, event.clientY - y);
+          if (candidate < distance) {
+            nearest = marker.country;
+            distance = candidate;
+          }
+        }
+        return nearest;
+      }
+
+      globe.addEventListener('pointerdown', event => {
+        if (event.target.closest('.controls') || pointer || event.button !== 0 || !event.isPrimary) return;
+        pointer = {
+          id: event.pointerId, startX: event.clientX, startY: event.clientY,
+          x: event.clientX, y: event.clientY, dragged: false, country: countryAt(event)
+        };
+        globe.setPointerCapture(event.pointerId);
+      });
+
+      globe.addEventListener('pointermove', event => {
+        if (pointer?.id !== event.pointerId) return;
+        const threshold = event.pointerType === 'touch' ? 9 : 5;
+        if (!pointer.dragged && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) >= threshold) {
+          pointer.dragged = true;
+          globe.setAttribute('data-dragging', '');
+        }
+        if (!pointer.dragged) return;
+        const scale = 5.2 / globe.clientWidth;
+        yaw -= (event.clientX - pointer.x)*scale;
+        pitch = clamp(pitch + (event.clientY - pointer.y)*scale, -84*DEG, 84*DEG);
+        pointer.x = event.clientX;
+        pointer.y = event.clientY;
+        requestDraw();
+      });
+
+      function release(event) {
+        if (pointer?.id !== event.pointerId) return;
+        const {country, dragged, startX, startY} = pointer;
+        pointer = null;
+        globe.removeAttribute('data-dragging');
+        if (dragged) {
+          holdUntil = performance.now() + 1100;
+        }
+        const threshold = event.pointerType === 'touch' ? 9 : 5;
+        if (event.type === 'pointerup' && country && !dragged &&
+            Math.hypot(event.clientX - startX, event.clientY - startY) < threshold) {
+          selectCountry(country);
+        }
+      }
+
+      for (const event of ['pointerup', 'lostpointercapture', 'pointercancel']) {
+        globe.addEventListener(event, release);
+      }
+      globe.addEventListener('focusin', event => {
+        if (event.target.matches('.country')) holdUntil = performance.now() + 8000;
+      });
+      document.addEventListener('visibilitychange', () => {
+        lastTime = 0;
+        requestDraw();
+      });
+
+      new ResizeObserver(size).observe(globe);
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        lastTime = 0;
+        if (visible) requestDraw();
+      }).observe(globe);
+
+      function replaceEarth() {
+        const next = earth.cloneNode();
+        earth.replaceWith(next);
+        earth = next;
+      }
+
+      function useCanvas() {
+        replaceEarth();
+        renderer = initCanvas(earth, map, cloudMap);
+        globe.dataset.renderer = renderer.mode;
+        size();
+      }
+
+      function showPoster() {
+        const poster = new Image();
+        poster.className = 'fallback';
+        poster.src = POSTER;
+        poster.alt = 'Глобус Bricks';
+        globe.querySelector('.controls').hidden = true;
+        labels.hidden = true;
+        globe.append(poster);
+      }
+
+      function loadImage(url) {
+        return new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = reject;
+          image.src = url;
+        });
+      }
+
+      updateButton();
+      Promise.all([loadImage(ATLAS), loadImage(CLOUDS)]).then(([earthMap, clouds]) => {
+        map = earthMap;
+        cloudMap = clouds;
+        try {
+          renderer = initWebGL(earth, map, cloudMap);
+          if (!renderer) {
+            useCanvas();
+            return;
+          }
+          earth.addEventListener('webglcontextlost', event => {
+            event.preventDefault();
+            useCanvas();
+          }, { once: true });
+          globe.dataset.renderer = renderer.mode;
+          size();
+        } catch (error) {
+          console.warn('Bricks globe: using Canvas renderer.', error);
+          useCanvas();
+        }
+      }).catch(showPoster);
+    })();
+  </script>
+  <!-- Cartographic sources: Natural Earth (naturalearthdata.com) and NASA Blue Marble
+       (visibleearth.nasa.gov); cloud texture distributed by three.js (threejs.org);
+       flag artwork distributed by Flagcdn (flagcdn.com). -->
+</body>
+</html>
