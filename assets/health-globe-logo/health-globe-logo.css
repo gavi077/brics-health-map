@@ -1,0 +1,87 @@
+.hgl-logo {
+  position: relative;
+  display: block;
+  flex: none;
+  inline-size: var(--logo-size, 50mm);
+  max-inline-size: 100%;
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+
+.hgl-logo__layer,
+.hgl-logo__animation {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+.hgl-logo__layer {
+  max-inline-size: none;
+  max-block-size: none;
+  object-fit: contain;
+}
+
+.hgl-logo__animation {
+  visibility: hidden;
+}
+
+.hgl-logo[data-hgl-state="animated"] .hgl-logo__animation {
+  visibility: visible;
+}
+
+.hgl-logo[data-hgl-state="animated"] .hgl-logo__poster {
+  visibility: hidden;
+}
+
+.hgl-logo__leaves {
+  transform-origin: 81.5% 60.5%;
+}
+
+.hgl-logo[data-hgl-leaves] .hgl-logo__leaves {
+  animation: hgl-leaf-sway 8s ease-in-out infinite;
+}
+
+.hgl-logo__hand-light,
+.hgl-logo__orbit-light {
+  opacity: 0;
+}
+
+.hgl-logo[data-hgl-hands] .hgl-logo__hand-light {
+  animation: hgl-hand-shimmer 6.7s ease-in-out infinite;
+}
+
+.hgl-logo[data-hgl-energy] .hgl-logo__orbit-light {
+  mask-image: linear-gradient(108deg, transparent 38%, black 50%, transparent 62%);
+  mask-size: 230% 100%;
+  mask-repeat: no-repeat;
+  animation: hgl-orbit-shimmer 11s ease-in-out infinite;
+}
+
+.hgl-logo:not([data-hgl-playing]) .hgl-logo__layer {
+  animation-play-state: paused;
+}
+
+@keyframes hgl-leaf-sway {
+  0%, 50%, 100% { transform: rotate(0); }
+  25% { transform: rotate(.85deg); }
+  75% { transform: rotate(-.85deg); }
+}
+
+@keyframes hgl-hand-shimmer {
+  0%, 100% { opacity: 0; }
+  50% { opacity: .14; }
+}
+
+@keyframes hgl-orbit-shimmer {
+  0%, 58% { opacity: 0; mask-position: 100% 0; }
+  74% { opacity: .17; }
+  92%, 100% { opacity: 0; mask-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hgl-logo .hgl-logo__animation { display: none; }
+  .hgl-logo[data-hgl-state="animated"] .hgl-logo__poster { visibility: visible; }
+}

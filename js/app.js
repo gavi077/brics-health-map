@@ -5,6 +5,7 @@ import {routes, regionContent} from './travel.js';
 import {itineraryMap} from './route-map.js';
 import {currentWeather, exchangeRate, moscowDay} from './live-data.js';
 import {icons} from './icons.js';
+import {mountHealthGlobeLogo} from './health-globe-logo/health-globe-logo.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -43,6 +44,7 @@ const flagCodes = Object.keys(countries).filter(code => !countries[code].additio
 const charter = 'https://healthcare-brics.com/wp-content/uploads/2024/06/ustav-koaliczii-zdorovya-briks.pdf';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let motionPaused = preference('motion') === 'off';
+let brandLogo;
 let flagHold = params.has('country') ? Date.now() + 30000 : 0;
 const animations = () => !reducedMotion.matches && !motionPaused;
 function preference(key, value) {
@@ -70,10 +72,15 @@ $('.skip').textContent = tr('К содержанию','Skip to content');
 $('.dialog-close button').setAttribute('aria-label',tr('Закрыть','Close'));
 
 function header() {
+  brandLogo?.destroy();
   const flags = flagCodes.map(code => `<button class="flag-choice" type="button" data-country="${code}" aria-label="${local(countries[code].name)}" title="${local(countries[code].name)}">${flag(code)}</button>`).join('');
   $('#H01').innerHTML = `
     <div class="mast-brand">
-      <a class="brand-mark" href="${path()}" aria-label="${name}">${pic('H01-G01-logo-symbol.svg')}</a>
+      <a class="brand-mark" href="${path()}" aria-label="${name}">
+        <span class="hgl-logo" aria-hidden="true">
+          ${pic('health-globe-logo/poster.webp', 'class="hgl-logo__layer hgl-logo__poster" width="640" height="640" decoding="async"')}
+        </span>
+      </a>
       <div class="brand-copy">
         ${page === 'home' ? `<h1>${name}</h1>` : `<a class="brand-name" href="${path()}">${name}</a>`}
         <nav class="primary-nav" aria-label="${tr('Направления','Explore')}">
@@ -106,6 +113,7 @@ function header() {
       <a class="ticker-label" href="${path('news')}">${tr('Новости БРИКС','BRICS news')}</a>
       <div class="ticker-window" tabindex="0"><div id="ticker-track" class="ticker-track"></div></div>
     </div>`;
+  brandLogo = mountHealthGlobeLogo($('.brand-mark .hgl-logo'), {autoplay: animations()});
 }
 
 function searchControls(key) {
@@ -778,6 +786,8 @@ function slideshowRegions() {
 }
 
 function updateMotion() {
+  if (animations()) brandLogo?.resume();
+  else brandLogo?.pause();
   document.documentElement.classList.toggle('motion-off',!animations());
   const button = $('[data-motion]');
   button.textContent = animations() ? tr('Анимации включены','Motion on') : tr('Анимации выключены','Motion off');
@@ -931,6 +941,9 @@ addEventListener('message',event=>{
   pickCountry(event.data.code,'globe');
 });
 reducedMotion.addEventListener('change',updateMotion);
+window.addEventListener('pagehide',event=>{
+  if (!event.persisted) brandLogo?.destroy();
+});
 initApplication();
 $('select[name="globe-country"]')?.addEventListener('change', event=>pickCountry(event.target.value,'dropdown'));
 

@@ -1,3 +1,5 @@
+@import url('./health-globe-logo/health-globe-logo.css');
+
 @font-face{font-family:Manrope;src:url('./manrope-cyr.woff2') format('woff2');font-weight:400 800;font-display:swap;unicode-range:U+0400-052F,U+2116}
 @font-face{font-family:Manrope;src:url('./manrope-lat.woff2') format('woff2');font-weight:400 800;font-display:swap;unicode-range:U+0000-024F,U+2000-206F,U+20AC,U+2190-21FF,U+2212}
 :root{color-scheme:light;--surface:#fff;--ice:#edf7f4;--mint:#e7f2ee;--ink:#16332f;--sub:#45655f;--pine:#096455;--dark:#054b43;--line:#cfe1db;--gold:#ddad59;--sand:#f5e7c7;--shadow:0 10px 24px #204a3c12,0 2px 6px #204a3c0c;font: 400 16px/1.5 Manrope,Arial,sans-serif;color:var(--ink);background:#dcece7}
@@ -16,12 +18,11 @@ svg.icon{display:inline-block;width:20px;height:20px;flex:none;vertical-align:mi
 .skip:focus{position:absolute;top:10px;left:10px;z-index:10;padding:10px;background:white}
 .shell{max-width:1580px;padding:14px 18px 0;margin-inline:auto}
 .masthead{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:center;gap:17px;padding:17px 19px 13px;border:1px solid #fbfffd;border-radius:20px;background:linear-gradient(105deg,#f9fdfc 24%,#f2faf7ef 59%,#edf9f5bc 100%),url('./H01-G03-header-ridge.webp') right 39%/min(870px,75%) auto no-repeat,#eef7f4;box-shadow:var(--shadow);overflow:hidden}
-.mast-brand{display:flex;align-items:center;gap:13px;min-width:0}
-.brand-mark{height:67px;width:73px;display:grid;place-items:center;flex:none;margin-right:1px}
-.brand-mark img{width:100%;height:auto}
-.brand-copy{border-left:2px solid #dcb875;padding-left:14px;min-width:0}
+.mast-brand{display:flex;align-items:center;gap:clamp(10px,1.25vw,19px);min-width:0}
+.brand-mark{--logo-size:clamp(6.75rem,11vw,10.25rem);width:var(--logo-size);aspect-ratio:1;display:grid;place-items:center;flex:none}
+.brand-copy{border-left:2px solid #dcb875;padding-inline-start:clamp(9px,1.1vw,17px);margin-block-end:clamp(3px,.7vw,10px);min-width:0}
 .brand-copy h1,.brand-name{display:block;color:#112f2d;font-weight:800;letter-spacing:-.043em;font-size:clamp(23px,2.4vw,39px);line-height:1.04;max-width:580px;text-wrap:balance}
-.primary-nav{display:flex;align-items:center;flex-wrap:wrap;column-gap:13px;row-gap:4px;margin-top:8px;font-size:.81rem;font-weight:750;color:#286457}
+.primary-nav{display:flex;align-items:center;flex-wrap:wrap;column-gap:13px;row-gap:4px;margin-top:8px;font-size:.81rem;line-height:1.35;font-weight:750;color:#286457}
 .primary-nav a:hover,.primary-nav a[aria-current=page]{text-decoration:underline;text-underline-offset:4px}
 .mast-tools{min-width:0}
 .flags{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:flex-end}
@@ -211,8 +212,6 @@ output{display:block;font-weight:700;color:var(--pine);font-size:.85rem}
 }
 @media(max-width:900px){
   .masthead{grid-template-columns:1fr 1fr;gap:9px;padding:11px}
-  .brand-mark{width:51px;height:54px}
-  .brand-copy{padding-left:9px}
   .flag-choice .flag{width:21px;height:14px}
   .flag-choice{padding:2px}
   .flags{gap:3px}
@@ -241,7 +240,7 @@ output{display:block;font-weight:700;color:var(--pine);font-size:.85rem}
   .interior{padding:8px}
 }
 @media(max-width:470px){
-  .brand-copy h1,.brand-name{font-size:1.55rem}
+  .brand-mark{--logo-size:clamp(4.5rem,21vw,6.25rem)}
   .primary-nav{gap:4px 8px;font-size:.75rem}
   .modules{grid-template-columns:1fr}
   .panel-head h2{font-size:1.05rem}
