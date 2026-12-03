@@ -5,10 +5,12 @@
   .brand-copy h1,.brand-name{letter-spacing:-.05em}
 }
 .flag-choice[aria-pressed=true]{box-shadow:0 0 0 1px #e6ba6866,0 0 10px #dca74b44}
-.head-country{display:block;color:var(--dark);text-align:right;font-size:.81rem;margin:4px 2px 0}
+.head-country{display:block;color:var(--dark);text-align:right;font-size:.81rem;margin:4px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .country-info{margin-top:4px}
 .country-info>button>span,.country-info>a>span{display:block;width:100%}
 .country-info small{display:block;font-size:.65rem;line-height:1.15}
+#currency-date{min-block-size:1.15em}
+#local-time,#currency{font-variant-numeric:tabular-nums}
 .account-links .motion-button{color:var(--pine)}
 .motion-button:disabled{color:var(--sub);cursor:default}
 .ticker{min-width:0;grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;border-top:1px solid var(--line);padding-top:6px;gap:12px}
@@ -49,6 +51,9 @@
 .travel-visual{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);min-width:0;align-items:stretch;background:#e6f3eb}
 .travel-visual>svg,.travel-image{width:100%;height:100%;min-height:107px;display:block}
 .travel-image{object-fit:cover;animation:travel-photo .65s 1.1s both}
+.travel-module .travel-visual{position:relative}
+.travel-module .travel-visual>svg{height:auto;aspect-ratio:360/190}
+.travel-module .travel-image{position:absolute;grid-area:1 / 2 / 2 / 3;inset:0;min-height:0}
 .itinerary-map{color:#16806c;background:radial-gradient(ellipse at center,#e1f4ec,#d1e8e1)}
 .itinerary-land{fill:#c4e3d4;stroke:#80b8a5;stroke-width:1;vector-effect:non-scaling-stroke}
 .itinerary-inset{fill:#f4fbf6;stroke:#9bc5b7}
@@ -66,6 +71,10 @@ text.itinerary-stop{fill:white;text-anchor:middle;font-size:10px;font-weight:850
 @keyframes itinerary-stop{from{opacity:0}to{opacity:1}}
 @keyframes travel-photo{from{opacity:0}to{opacity:1}}
 .travel-copy{display:grid;gap:6px;padding:10px 11px}
+/* Inactive descriptions reserve space for the tallest slide at this width. */
+.travel-copy-stack{display:grid}
+.travel-copy-stack>.travel-copy{grid-area:1/1;min-width:0;align-content:start}
+.travel-copy-stack>.travel-copy[inert]{visibility:hidden}
 .travel-copy h3{line-height:1.2;font-size:1rem}
 .travel-copy p{color:var(--sub);font-size:.83rem}
 .travel-copy .card-meta{margin:0}

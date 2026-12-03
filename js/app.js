@@ -160,26 +160,35 @@ function photo(asset, alt, classes = '', lazy = true) {
   return `<img class="${classes}" src="${assetPath(asset)}" alt="${escape(alt)}"${lazy?' loading="lazy"':''} decoding="async">`;
 }
 
-function routeCard(route, expanded = false) {
+function routeVisual(route, expanded = false) {
+  const title = local(route.title);
+  return `<div class="travel-visual" id="${expanded?'route-map':'travel-map'}">
+    ${itineraryMap(route,escape(title))}
+    ${photo(route.image,title,'travel-image',false)}
+  </div>`;
+}
+
+function routeCopy(route, expanded = false, inactive = false) {
   const title = local(route.title);
   const links = `<div class="route-links">
     ${!expanded ? `<a class="green-button" href="${path('routes/'+route.id)}">${tr('Открыть маршрут','Open itinerary')}</a>` : ''}
     <a class="small-button" href="${path('routes/'+route.id)}#route-map">${tr('Посмотреть на карте','View on map')}</a>
     <a class="route-country-link" href="${path('countries/'+route.country)}">${tr('Подробнее о стране','About this country')}</a>
   </div>`;
+  return `<div class="travel-copy"${inactive?' inert':''}>
+    <span class="card-meta">${flag(route.country)} ${local(countries[route.country].name)}</span>
+    <h3>${title}</h3>
+    <ol class="travel-stops">${route.places.map(place=>`<li>${place[english?3:2]}</li>`).join('')}</ol>
+    <p>${local(route.description)}</p>
+    ${expanded?`<p class="subtle">${tr('Схема показывает ориентиры. Условия посещения уточняйте у организаторов и на сайтах природных территорий.','The map shows points of interest. Check access conditions with operators and protected-area authorities.')}</p><p>${official(route.source,tr('Источник о местности','Destination source'))}</p>`:''}
+    ${links}
+  </div>`;
+}
+
+function routeCard(route, expanded = false) {
   return `<article class="travel-card${expanded?' route-expanded':''}">
-    <div class="travel-visual" id="${expanded?'route-map':'travel-map'}">
-      ${itineraryMap(route,escape(title))}
-      ${photo(route.image,title,'travel-image',false)}
-    </div>
-    <div class="travel-copy">
-      <span class="card-meta">${flag(route.country)} ${local(countries[route.country].name)}</span>
-      <h3>${title}</h3>
-      <ol class="travel-stops">${route.places.map(place=>`<li>${place[english?3:2]}</li>`).join('')}</ol>
-      <p>${local(route.description)}</p>
-      ${expanded?`<p class="subtle">${tr('Схема показывает ориентиры. Условия посещения уточняйте у организаторов и на сайтах природных территорий.','The map shows points of interest. Check access conditions with operators and protected-area authorities.')}</p><p>${official(route.source,tr('Источник о местности','Destination source'))}</p>`:''}
-      ${links}
-    </div>
+    ${routeVisual(route,expanded)}
+    ${routeCopy(route,expanded)}
   </article>`;
 }
 
@@ -206,7 +215,11 @@ function world(key, expanded = false) {
     <div class="region-grid">${Object.entries(regions).map(([id,region])=>`<button type="button" class="region-card" data-region="${id}" aria-pressed="false">${photo(region.image,'','',true)}<span>${local(region.name)}</span></button>`).join('')}</div>
     <p class="region-note">${tr('Евразия включает Европу, Россию, Кавказ, Турцию и Центральную Азию. Фильтр «Азия» охватывает остальные азиатские страны, включая Китай, Индию и страны Аравийского полуострова.','Eurasia covers Europe, Russia, the Caucasus, Türkiye and Central Asia. Asia covers the remaining Asian countries, including China, India and the Arabian Peninsula.')}</p>`;
   }
-  return `<div class="travel-module"><div data-travel-slides>${routeCard(routes[state.routeIndex])}</div>
+  return `<div class="travel-module">
+    <article class="travel-card" data-travel-slides>
+      ${routeVisual(routes[state.routeIndex])}
+      <div class="travel-copy-stack">${routes.map((route,index)=>routeCopy(route,false,index!==state.routeIndex)).join('')}</div>
+    </article>
     <div class="travel-controls">
       <button class="small-button" data-travel-move="-1" aria-label="${tr('Предыдущий маршрут','Previous itinerary')}">‹</button>
       <button class="small-button" type="button" data-travel-play aria-pressed="false"></button>
@@ -616,7 +629,9 @@ function selectHeader(code, manual = false) {
   if (state.headerCountry!==code) state.city=0;
   state.headerCountry=code;
   const data = countries[code];
-  $('#head-country').textContent = `${local(data.name)} · ${capital()}${data.additional?` · ${tr('Международный каталог','International directory')}`:''}`;
+  const countryLabel = $('#head-country');
+  countryLabel.textContent = `${local(data.name)} · ${capital()}${data.additional?` · ${tr('Международный каталог','International directory')}`:''}`;
+  countryLabel.title = countryLabel.textContent;
   for (const flag of $$('.flag-choice')) flag.setAttribute('aria-pressed',String(flag.dataset.country===code));
   const profileNews = sortedNews.find(item=>item.country===code && item.type!=='event');
   $('#news-country').textContent = profileNews ? local(profileNews.title) : tr('Все публикации','All stories');
@@ -757,7 +772,10 @@ let regionSlide = 0;
 function showTravel() {
   const stage = $('[data-travel-slides]');
   if (!stage) return;
-  stage.innerHTML = routeCard(routes[state.routeIndex]);
+  $('.travel-visual',stage).outerHTML = routeVisual(routes[state.routeIndex]);
+  for (const [index,copy] of $$('.travel-copy',stage).entries()) {
+    copy.toggleAttribute('inert',index!==state.routeIndex);
+  }
   const button = $('[data-travel-play]');
   button.textContent = travelPlaying && animations() ? tr('Пауза','Pause') : tr('Автопоказ','Slideshow');
   button.setAttribute('aria-pressed',String(travelPlaying && animations()));

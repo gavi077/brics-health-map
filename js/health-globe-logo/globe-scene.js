@@ -98,7 +98,9 @@ const fragmentSource = `
 
     // Analytic coverage keeps the transparent limb smooth at every size.
     float alpha = 1. - smoothstep(1. - uPixel, 1. + uPixel, distance);
-    gl_FragColor = vec4(clamp(color, 0., 1.), alpha);
+    color = clamp(color, 0., 1.);
+    color += .16 * color * (1. - color);
+    gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
 
@@ -189,7 +191,7 @@ export class GlobeScene {
     this.options = options;
     this.gl = canvas.getContext('webgl', {
       alpha: true,
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
       antialias: false,
       depth: false,
       stencil: false,

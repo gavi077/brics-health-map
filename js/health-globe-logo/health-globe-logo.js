@@ -90,7 +90,7 @@ class HealthGlobeLogo {
       this.animation.setAttribute('aria-hidden', 'true');
       this.canvas = document.createElement('canvas');
       this.canvas.setAttribute('aria-hidden', 'true');
-      this.canvas.className = 'hgl-logo__layer';
+      this.canvas.className = 'hgl-logo__layer hgl-logo__sphere';
       this.canvas.addEventListener('webglcontextlost', () => {
         if (!this.destroyed && !this.failed) this.fallback(new Error('Контекст WebGL потерян.'));
       }, { once: true });

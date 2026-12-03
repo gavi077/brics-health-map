@@ -24,6 +24,11 @@
   object-fit: contain;
 }
 
+.hgl-logo__sphere {
+  /* Match the shader's sphere, with room for its antialiased edge. */
+  clip-path: ellipse(32.3% 32.4% at 48.88% 49.76%);
+}
+
 .hgl-logo__animation {
   visibility: hidden;
 }
